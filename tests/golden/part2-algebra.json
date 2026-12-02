@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "description": "Golden set part 2 — algebra, equations, inequalities. Manual spot check: solve each question, confirm steps + finalAnswer match expectedAnswer and keyPoints.",
+  "questions": [
+    {
+      "id": "E01",
+      "topic": "linear equations",
+      "question": "Solve 2x + 5 = 17.",
+      "expectedAnswer": "x = 6",
+      "keyPoints": ["Subtract 5 from both sides", "Divide both sides by 2", "x = 6"]
+    },
+    {
+      "id": "E02",
+      "topic": "linear equations",
+      "question": "Solve 5x - 7 = 3x + 9.",
+      "expectedAnswer": "x = 8",
+      "keyPoints": ["Collect x terms on one side", "2x = 16", "x = 8"]
+    },
+    {
+      "id": "E03",
+      "topic": "linear equations",
+      "question": "Solve 3(x - 2) = 12.",
+      "expectedAnswer": "x = 6",
+      "keyPoints": ["Divide both sides by 3 or expand first", "x - 2 = 4", "x = 6"]
+    },
+    {
+      "id": "E04",
+      "topic": "quadratics",
+      "question": "Solve x^2 + 5x + 6 = 0.",
+      "expectedAnswer": "x = -2 or x = -3",
+      "keyPoints": ["Factorise to (x+2)(x+3) = 0", "Two roots -2 and -3"]
+    },
+    {
+      "id": "E05",
+      "topic": "quadratics",
+      "question": "Solve x^2 - 4 = 0.",
+      "expectedAnswer": "x = 2 or x = -2",
+      "keyPoints": ["Difference of two squares", "(x-2)(x+2) = 0"]
+    },
+    {
+      "id": "E06",
+      "topic": "quadratics",
+      "question": "Solve x^2 + 2x - 8 = 0.",
+      "expectedAnswer": "x = 2 or x = -4",
+      "keyPoints": ["Factorise to (x+4)(x-2) = 0", "Roots -4 and 2"]
+    },
+    {
+      "id": "E07",
+      "topic": "inequalities",
+      "question": "Solve 3x - 4 > 5.",
+      "expectedAnswer": "x > 3",
+      "keyPoints": ["Add 4 to both sides", "Divide by 3 (positive, sign unchanged)", "x > 3"]
+    },
+    {
+      "id": "E08",
+      "topic": "inequalities",
+      "question": "Solve -2x + 1 <= 7.",
+      "expectedAnswer": "x >= -3",
+      "keyPoints": ["Subtract 1", "Divide by -2 and FLIP the inequality sign", "x >= -3"]
+    },
+    {
+      "id": "E09",
+      "topic": "simultaneous equations",
+      "question": "Solve the system: x + y = 10 and x - y = 4.",
+      "expectedAnswer": "x = 7, y = 3",
+      "keyPoints": ["Add the equations to eliminate y", "2x = 14, x = 7", "y = 3"]
+    },
+    {
+      "id": "E10",
+      "topic": "algebraic manipulation",
+      "question": "Expand and simplify (x + 3)(x + 5).",
+      "expectedAnswer": "x^2 + 8x + 15",
+      "keyPoints": ["FOIL or distributive", "x^2 + 5x + 3x + 15"]
+    },
+    {
+      "id": "E11",
+      "topic": "algebraic manipulation",
+      "question": "Factorise fully x^2 + 6x + 9.",
+      "expectedAnswer": "(x + 3)^2",
+      "keyPoints": ["Perfect square trinomial", "(x+3)(x+3)"]
+    },
+    {
+      "id": "E12",
+      "topic": "rearrangement",
+      "question": "Rearrange y = mx + c to make x the subject.",
+      "expectedAnswer": "x = (y - c) / m",
+      "keyPoints": ["Subtract c from both sides", "Divide by m (assume m ≠ 0)"]
+    },
+    {
+      "id": "E13",
+      "topic": "sequences",
+      "question": "Find the next term of the sequence 3, 6, 12, 24, ... and state the rule.",
+      "expectedAnswer": "48 (rule: ×2 each time)",
+      "keyPoints": ["Geometric sequence, common ratio 2", "24 × 2 = 48"]
+    },
+    {
+      "id": "E14",
+      "topic": "absolute value",
+      "question": "Solve |2x - 3| = 7.",
+      "expectedAnswer": "x = 5 or x = -2",
+      "keyPoints": ["Two cases: 2x - 3 = 7 and 2x - 3 = -7", "x = 5 or x = -2"]
+    }
+  ]
+}

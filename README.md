@@ -17,10 +17,10 @@ AI-powered mathematics learning assistant. Students photograph a maths question 
 
 | Stage | Status |
 |---|---|
-| 1. Planning | In progress |
-| 2. Analysis | In progress |
-| 3. Design | Not started |
-| 4. Coding | Not started |
-| 5. Testing | Not started |
+| 1. Planning | Complete |
+| 2. Analysis | Complete |
+| 3. Design | Complete |
+| 4. Coding | Slices 1–4 implemented (typed input, OCR, confirm, solution, follow-up, level toggle) |
+| 5. Testing | Golden set created (41 questions); prompt spot check pending |
 | 6. Deployment | Not started |
 | 7. Maintenance | Not started |
