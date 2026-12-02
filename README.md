@@ -1,0 +1,26 @@
+# Maths_App
+
+AI-powered mathematics learning assistant. Students photograph a maths question and receive a beginner-friendly, step-by-step teaching explanation — not just an answer.
+
+## Product principle
+
+**Never prioritise getting the answer over helping the student understand how to arrive at the answer.**
+
+## Scope (MVP)
+
+- Mathematics only
+- Primary input: photo or upload of a maths question
+- Primary output: structured step-by-step explanation
+- Follow-up questions about the solution
+
+## SDLC status
+
+| Stage | Status |
+|---|---|
+| 1. Planning | In progress |
+| 2. Analysis | In progress |
+| 3. Design | Not started |
+| 4. Coding | Not started |
+| 5. Testing | Not started |
+| 6. Deployment | Not started |
+| 7. Maintenance | Not started |
