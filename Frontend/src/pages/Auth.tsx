@@ -90,9 +90,14 @@ function Success({ heading, note }: { heading: string; note: string }) {
         <p className="auth-success-head">{heading}</p>
       </div>
       <p className="auth-success-note">{note}</p>
-      <a className="btn btn-primary auth-success-btn" href="/">
-        Back to home
-      </a>
+      <div className="auth-success-actions">
+        <a className="btn btn-primary" href="/dashboard">
+          Open dashboard
+        </a>
+        <a className="btn btn-ghost" href="/">
+          Back to home
+        </a>
+      </div>
     </div>
   )
 }

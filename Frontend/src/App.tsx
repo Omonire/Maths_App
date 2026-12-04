@@ -232,6 +232,9 @@ function DemoCard() {
 }
 
 export function Nav() {
+  const authed = Boolean(
+    typeof localStorage !== 'undefined' && localStorage.getItem('calcstep.token'),
+  )
   return (
     <header className="nav">
       <div className="container nav-inner">
@@ -244,7 +247,11 @@ export function Nav() {
           <a href="/#features">Features</a>
           <a href="/#pricing">Pricing</a>
           <a href="/#faq">FAQ</a>
-          <a href="/login">Log in</a>
+          {authed ? (
+            <a href="/dashboard">Dashboard</a>
+          ) : (
+            <a href="/login">Log in</a>
+          )}
           <a className="btn btn-primary btn-sm" href="/signup">
             Try it free
           </a>

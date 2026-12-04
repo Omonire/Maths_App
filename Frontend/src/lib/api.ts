@@ -5,13 +5,19 @@ const API_BASE = (
 
 export class ApiError extends Error {}
 
-export async function apiPost<T>(path: string, body: unknown): Promise<T> {
+async function request<T>(
+  path: string,
+  options: { method: 'GET' | 'POST'; body?: unknown; token?: string },
+): Promise<T> {
   let res: Response
   try {
     res = await fetch(`${API_BASE}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      method: options.method,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+      },
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     })
   } catch {
     throw new ApiError('Cannot reach the server. Check your connection and try again.')
@@ -21,6 +27,14 @@ export async function apiPost<T>(path: string, body: unknown): Promise<T> {
     throw new ApiError(data.error ?? 'Something went wrong. Try again.')
   }
   return data as T
+}
+
+export function apiGet<T>(path: string, token?: string): Promise<T> {
+  return request<T>(path, { method: 'GET', token })
+}
+
+export function apiPost<T>(path: string, body: unknown, token?: string): Promise<T> {
+  return request<T>(path, { method: 'POST', body, token })
 }
 
 type Session = { token: string; name: string; email: string }
@@ -35,4 +49,8 @@ export function clearSession() {
   localStorage.removeItem('calcstep.token')
   localStorage.removeItem('calcstep.name')
   localStorage.removeItem('calcstep.email')
+}
+
+export function getSessionToken(): string | null {
+  return localStorage.getItem('calcstep.token')
 }

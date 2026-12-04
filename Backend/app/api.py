@@ -1,11 +1,14 @@
+from datetime import datetime, timezone
 from flask import Blueprint, jsonify, request, current_app
 from itsdangerous import BadSignature, URLSafeTimedSerializer
+from uuid import uuid4
 
 api_bp = Blueprint("api", __name__)
 
 # Demo-only in-memory store. Serverless instances reset on cold start —
 # replace with a real database before launch. Passwords must be hashed then.
 _USERS: dict[str, dict] = {}
+_QUESTIONS: dict[str, list[dict]] = {}
 
 TOKEN_MAX_AGE_SECONDS = 60 * 60 * 24 * 7  # 7 days
 
@@ -105,3 +108,35 @@ def me():
     if not user:
         return jsonify({"error": "Unauthorized"}), 401
     return jsonify(user)
+
+
+@api_bp.post("/questions")
+def add_question():
+    user = _current_user()
+    if not user:
+        return jsonify({"error": "Unauthorized"}), 401
+
+    data = request.get_json(silent=True) or {}
+    question = (data.get("question") or "").strip()
+    if not question:
+        return jsonify({"error": "Write the question first."}), 400
+    if len(question) > 2000:
+        return jsonify({"error": "Question is too long (2000 characters max)."}), 400
+
+    item = {
+        "id": uuid4().hex[:12],
+        "question": question,
+        "created": datetime.now(timezone.utc).isoformat(),
+    }
+    bucket = _QUESTIONS.setdefault(user["email"], [])
+    bucket.insert(0, item)
+    _QUESTIONS[user["email"]] = bucket[:50]
+    return jsonify(item), 201
+
+
+@api_bp.get("/questions")
+def list_questions():
+    user = _current_user()
+    if not user:
+        return jsonify({"error": "Unauthorized"}), 401
+    return jsonify({"questions": _QUESTIONS.get(user["email"], [])})
