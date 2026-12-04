@@ -98,6 +98,82 @@ const TIERS = [
   },
 ]
 
+const SUBJECTS = [
+  { name: 'Linear equations', eg: '2x + 5 = 17' },
+  { name: 'Simultaneous equations', eg: 'y = 2x,  x + y = 9' },
+  { name: 'Quadratics', eg: 'x² − 5x + 6 = 0' },
+  { name: 'Indices & surds', eg: '2³ · 2⁴ ÷ 2²' },
+  { name: 'Fractions & ratio', eg: '¾ + ⅝' },
+  { name: 'Differentiation', eg: 'd/dx (3x² + 2x)' },
+  { name: 'Integration', eg: '∫ 2x dx' },
+  { name: 'Trigonometry', eg: 'sin θ = ¾' },
+  { name: 'Probability', eg: 'P(A ∪ B)' },
+  { name: 'Statistics', eg: 'mean, median, mode' },
+]
+
+const COMPARE: { row: string; us: string | boolean; them: string | boolean }[] = [
+  { row: 'Numbered working, not just a final answer', us: true, them: false },
+  { row: 'A written reason under every step', us: true, them: false },
+  { row: 'You confirm what was read before solving', us: true, them: false },
+  { row: 'Concept summary at the end', us: true, them: false },
+  { row: 'Follow-up questions bound to that solution', us: true, them: false },
+  { row: 'Plain language and formal modes', us: true, them: false },
+  { row: 'Instant answer when you only want the answer', us: false, them: true },
+]
+
+const AUDIENCE = [
+  {
+    title: 'Students',
+    desc: 'Stuck on homework at 10pm. Get the working, the reason, and the confidence to do the next one alone.',
+    tag: 'Homework & revision',
+  },
+  {
+    title: 'Self-learners',
+    desc: 'Working through a textbook or an online course without a tutor nearby. Ask “why” as many times as you need.',
+    tag: 'Learn at your pace',
+  },
+  {
+    title: 'Teachers & tutors',
+    desc: 'Show worked examples with reasons attached, assign via class codes, and see where the class is slipping.',
+    tag: 'Classroom ready',
+  },
+]
+
+const FAQ = [
+  {
+    q: 'What can Calcstep read?',
+    a: 'Handwriting, printed pages, screenshots, and typed input. Recognition is always shown back to you, editable, before any solving begins — nothing runs on a silent guess.',
+  },
+  {
+    q: 'Is this just another answer machine?',
+    a: 'No. The answer is the last line, not the product. Every step arrives with the rule or reason behind it, plus a concept summary, so the next similar question is easier.',
+  },
+  {
+    q: 'Which levels is it built for?',
+    a: 'Beginner-friendly plain language by default, with a denser formal mode on Pro for A-level, further maths, and early undergraduate work.',
+  },
+  {
+    q: 'What is the difference between Free and Pro?',
+    a: 'Free covers five questions a day with beginner explanations and follow-ups. Pro removes the limit, unlocks advanced explanation mode, saved history, and priority processing.',
+  },
+  {
+    q: 'When do payments start?',
+    a: 'Payments arrive with launch. During the beta every account gets Pro features free — no card required to start.',
+  },
+  {
+    q: 'Does it work on a phone?',
+    a: 'Yes. The photo flow is designed for a phone camera — snap the question, confirm the reading, and read the steps on the same device.',
+  },
+]
+
+const PRINCIPLES = [
+  'Free to start',
+  'Mathematics only',
+  'Confirm before solving',
+  'Reasons, not shortcuts',
+  'Works on your phone',
+]
+
 function Logo() {
   return (
     <svg
@@ -167,6 +243,7 @@ function Nav() {
           <a href="#how">How it works</a>
           <a href="#features">Features</a>
           <a href="#pricing">Pricing</a>
+          <a href="#faq">FAQ</a>
           <a className="btn btn-primary btn-sm" href="#pricing">
             Try it free
           </a>
@@ -200,6 +277,31 @@ function Hero() {
       </div>
       <DemoCard />
     </section>
+  )
+}
+
+function Principles() {
+  return (
+    <div className="principles" aria-label="Product principles">
+      <div className="container principles-inner">
+        {PRINCIPLES.map((p) => (
+          <span key={p} className="principle">
+            <svg width="14" height="14" viewBox="0 0 18 18" aria-hidden="true">
+              <circle cx="9" cy="9" r="9" fill="var(--tick)" />
+              <path
+                d="M5 9.2l2.6 2.6L13 6.5"
+                stroke="#fff"
+                strokeWidth="2"
+                fill="none"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            {p}
+          </span>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -240,6 +342,99 @@ function Features() {
             <div className="feature-row" key={f.term}>
               <p className="feature-term">{f.term}</p>
               <p className="feature-desc">{f.desc}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function Subjects() {
+  return (
+    <section className="section" id="subjects">
+      <div className="container">
+        <h2>Topics it can walk through</h2>
+        <p className="section-lead">
+          From first equations to calculus — every topic gets the same
+          treatment: numbered steps, a reason under each, and the concept
+          worth remembering.
+        </p>
+        <div className="subject-grid">
+          {SUBJECTS.map((s) => (
+            <div className="subject-card" key={s.name}>
+              <p className="subject-name">{s.name}</p>
+              <p className="subject-eg">{s.eg}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function Compare() {
+  const mark = (v: string | boolean) =>
+    v === true ? (
+      <span className="cmp-yes" aria-label="Yes">
+        ✓
+      </span>
+    ) : v === false ? (
+      <span className="cmp-no" aria-label="No">
+        —
+      </span>
+    ) : (
+      <span className="cmp-text">{v}</span>
+    )
+
+  return (
+    <section className="section" id="compare">
+      <div className="container">
+        <h2>Calcstep vs answer-only apps</h2>
+        <p className="section-lead">
+          Most tools stop at the number. The working, the reasons, and the
+          follow-up conversation are the whole point here.
+        </p>
+        <div className="cmp-wrap">
+          <table className="cmp">
+            <thead>
+              <tr>
+                <th scope="col">What you get</th>
+                <th scope="col">Calcstep</th>
+                <th scope="col">Answer-only apps</th>
+              </tr>
+            </thead>
+            <tbody>
+              {COMPARE.map((r) => (
+                <tr key={r.row}>
+                  <td>{r.row}</td>
+                  <td>{mark(r.us)}</td>
+                  <td>{mark(r.them)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function Audience() {
+  return (
+    <section className="section" id="audience">
+      <div className="container">
+        <h2>Who it is for</h2>
+        <p className="section-lead">
+          Three groups, one behaviour: read the working until it clicks, then
+          try the next one unaided.
+        </p>
+        <div className="audience-grid">
+          {AUDIENCE.map((a) => (
+            <div className="audience-card" key={a.title}>
+              <span className="audience-tag">{a.tag}</span>
+              <h3>{a.title}</h3>
+              <p>{a.desc}</p>
             </div>
           ))}
         </div>
@@ -292,6 +487,54 @@ function Pricing() {
   )
 }
 
+function Faq() {
+  return (
+    <section className="section" id="faq">
+      <div className="container container-narrow">
+        <h2>Questions, answered</h2>
+        <p className="section-lead">
+          The things people ask before they trust a maths tool with their
+          homework.
+        </p>
+        <div className="faq-list">
+          {FAQ.map((item) => (
+            <details className="faq-item" key={item.q}>
+              <summary>{item.q}</summary>
+              <p>{item.a}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function CtaBand() {
+  return (
+    <section className="section" id="start">
+      <div className="container">
+        <div className="cta-band">
+          <div>
+            <h2>Try a question you are stuck on.</h2>
+            <p>
+              Five free questions a day, no card, no install — confirm what we
+              read, then learn the working.
+            </p>
+          </div>
+          <div className="cta-actions">
+            <a className="btn btn-primary" href="#pricing">
+              Start free
+            </a>
+            <a className="btn btn-ghost btn-on-dark" href="#how">
+              See how it works
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 function Footer() {
   return (
     <footer className="footer">
@@ -306,9 +549,12 @@ function Footer() {
         <nav className="footer-links" aria-label="Footer">
           <a href="#how">How it works</a>
           <a href="#features">Features</a>
+          <a href="#subjects">Topics</a>
           <a href="#pricing">Pricing</a>
+          <a href="#faq">FAQ</a>
           <a href="https://github.com/Omonire/Maths_App">GitHub</a>
         </nav>
+        <p className="footer-copy">© 2026 Calcstep · Learn the steps</p>
       </div>
     </footer>
   )
@@ -320,9 +566,15 @@ export default function App() {
       <Nav />
       <main>
         <Hero />
+        <Principles />
         <How />
+        <Subjects />
         <Features />
+        <Compare />
+        <Audience />
         <Pricing />
+        <Faq />
+        <CtaBand />
       </main>
       <Footer />
     </>
