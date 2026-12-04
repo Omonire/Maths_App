@@ -161,7 +161,7 @@ function Nav() {
       <div className="container nav-inner">
         <a className="brand" href="#">
           <Logo />
-          Stepwise
+          Calcstep
         </a>
         <nav className="nav-links" aria-label="Main">
           <a href="#how">How it works</a>
@@ -182,7 +182,7 @@ function Hero() {
       <div>
         <h1>Learn the steps, not just the answer.</h1>
         <p className="hero-sub">
-          Photograph or type a maths question. Stepwise reads it, lets you
+          Photograph or type a maths question. Calcstep reads it, lets you
           confirm what it saw, then teaches the full solution — every step, and
           why it is allowed.
         </p>
@@ -299,7 +299,7 @@ function Footer() {
         <div>
           <a className="brand" href="#">
             <Logo />
-            Stepwise
+            Calcstep
           </a>
           <p className="footer-tag">Learn the steps, not just the answer.</p>
         </div>
