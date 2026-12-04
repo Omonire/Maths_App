@@ -231,20 +231,21 @@ function DemoCard() {
   )
 }
 
-function Nav() {
+export function Nav() {
   return (
     <header className="nav">
       <div className="container nav-inner">
-        <a className="brand" href="#">
+        <a className="brand" href="/">
           <Logo />
           Calcstep
         </a>
         <nav className="nav-links" aria-label="Main">
-          <a href="#how">How it works</a>
-          <a href="#features">Features</a>
-          <a href="#pricing">Pricing</a>
-          <a href="#faq">FAQ</a>
-          <a className="btn btn-primary btn-sm" href="#pricing">
+          <a href="/#how">How it works</a>
+          <a href="/#features">Features</a>
+          <a href="/#pricing">Pricing</a>
+          <a href="/#faq">FAQ</a>
+          <a href="/login">Log in</a>
+          <a className="btn btn-primary btn-sm" href="/signup">
             Try it free
           </a>
         </nav>
@@ -535,23 +536,25 @@ function CtaBand() {
   )
 }
 
-function Footer() {
+export function Footer() {
   return (
     <footer className="footer">
       <div className="container footer-inner">
         <div>
-          <a className="brand" href="#">
+          <a className="brand" href="/">
             <Logo />
             Calcstep
           </a>
           <p className="footer-tag">Learn the steps, not just the answer.</p>
         </div>
         <nav className="footer-links" aria-label="Footer">
-          <a href="#how">How it works</a>
-          <a href="#features">Features</a>
-          <a href="#subjects">Topics</a>
-          <a href="#pricing">Pricing</a>
-          <a href="#faq">FAQ</a>
+          <a href="/#how">How it works</a>
+          <a href="/#features">Features</a>
+          <a href="/#subjects">Topics</a>
+          <a href="/#pricing">Pricing</a>
+          <a href="/#faq">FAQ</a>
+          <a href="/login">Log in</a>
+          <a href="/signup">Sign up</a>
           <a href="https://github.com/Omonire/Maths_App">GitHub</a>
         </nav>
         <p className="footer-copy">© 2026 Calcstep · Learn the steps</p>
