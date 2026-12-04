@@ -112,14 +112,6 @@ export function Login() {
   async function submit(e: FormEvent) {
     e.preventDefault()
     setError('')
-    if (!EMAIL_RE.test(email)) {
-      setError('Enter a valid email address.')
-      return
-    }
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters.')
-      return
-    }
     setBusy(true)
     try {
       const data = await apiPost<{ token: string; name: string; email: string }>(

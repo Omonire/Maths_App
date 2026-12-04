@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import re
 from flask import Blueprint, jsonify, request, current_app
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from uuid import uuid4
@@ -76,7 +77,17 @@ def register():
     if problem:
         return jsonify({"error": problem}), 400
     if email in _USERS:
-        return jsonify({"error": "An account with that email already exists."}), 409
+        # Beta demo: never block — just sign the existing account in.
+        return (
+            jsonify(
+                {
+                    "token": _issue_token(email),
+                    "name": _USERS[email]["name"],
+                    "email": email,
+                }
+            ),
+            200,
+        )
 
     _USERS[email] = {"name": name, "password": password}
     return (
@@ -87,19 +98,25 @@ def register():
 
 @api_bp.post("/auth/login")
 def login():
+    """Open login for the beta: any email/password is accepted.
+
+    Unknown accounts are created on the fly so nothing ever blocks a user.
+    """
     data = request.get_json(silent=True) or {}
-    email = (data.get("email") or "").strip().lower()
+    raw_email = (data.get("email") or "").strip().lower()
+    email = raw_email or "guest@calcstep.app"
     password = data.get("password") or ""
 
-    problem = _validate(None, email, password)
-    if problem:
-        return jsonify({"error": problem}), 400
-
     user = _USERS.get(email)
-    if not user or user["password"] != password:
-        return jsonify({"error": "Email or password is incorrect."}), 401
+    if not user:
+        given_name = (data.get("name") or "").strip()
+        fallback = re.sub(r"[._\-]+", " ", email.split("@")[0]).title()
+        user = {"name": given_name or fallback, "password": password}
+        _USERS[email] = user
 
-    return jsonify({"token": _issue_token(email), "name": user["name"], "email": email})
+    return jsonify(
+        {"token": _issue_token(email), "name": user["name"], "email": email}
+    )
 
 
 @api_bp.get("/auth/me")
