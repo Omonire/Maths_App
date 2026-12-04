@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Nav, Footer } from '../App'
+import { ApiError, apiPost, saveSession } from '../lib/api'
 
 function Tick() {
   return (
@@ -103,7 +104,7 @@ export function Login() {
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault()
     setError('')
     if (!EMAIL_RE.test(email)) {
@@ -115,10 +116,18 @@ export function Login() {
       return
     }
     setBusy(true)
-    window.setTimeout(() => {
-      setBusy(false)
+    try {
+      const data = await apiPost<{ token: string; name: string; email: string }>(
+        '/api/auth/login',
+        { email, password },
+      )
+      saveSession(data)
       setDone(true)
-    }, 600)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Something went wrong.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -134,7 +143,7 @@ export function Login() {
       {done ? (
         <Success
           heading="Signed in"
-          note="Demo mode — backend sessions arrive with the API launch."
+          note={`Session saved for ${email} — token stored locally, valid for 7 days.`}
         />
       ) : (
         <form className="auth-form" onSubmit={submit} noValidate>
@@ -185,7 +194,7 @@ export function Signup() {
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault()
     setError('')
     if (name.trim().length < 2) {
@@ -201,10 +210,18 @@ export function Signup() {
       return
     }
     setBusy(true)
-    window.setTimeout(() => {
-      setBusy(false)
+    try {
+      const data = await apiPost<{ token: string; name: string; email: string }>(
+        '/api/auth/register',
+        { name: name.trim(), email, password },
+      )
+      saveSession(data)
       setDone(true)
-    }, 600)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Something went wrong.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -220,7 +237,7 @@ export function Signup() {
       {done ? (
         <Success
           heading="Account created"
-          note="Demo mode — real sign-up posts to the API at launch."
+          note={`Signed in as ${email} — your session is saved on this device.`}
         />
       ) : (
         <form className="auth-form" onSubmit={submit} noValidate>
