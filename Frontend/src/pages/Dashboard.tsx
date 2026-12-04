@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { Nav, Footer } from '../App'
 import {
@@ -15,8 +15,24 @@ type StoredQuestion = {
   question: string
   created: string
 }
+type Step = { title: string; detail: string }
+type Solution = { question: string; steps: Step[] }
+
+interface PuterGlobal {
+  ai?: {
+    chat: (prompt: string, media?: unknown, opts?: unknown) => Promise<unknown>
+  }
+}
+
+declare global {
+  interface Window {
+    puter?: PuterGlobal
+  }
+}
 
 const FREE_LIMIT = 5
+const AI_MODEL = 'google/gemini-3.8-flash'
+const AI_MODEL_FALLBACK = 'gpt-6-luna'
 
 function todayKey() {
   return new Date().toISOString().slice(0, 10)
@@ -43,6 +59,90 @@ function timeAgo(iso: string) {
   if (hours < 24) return `${hours}h ago`
   const days = Math.floor(hours / 24)
   return `${days}d ago`
+}
+
+function buildPrompt(typed: string) {
+  return [
+    'You are Calcstep, a patient maths tutor.',
+    typed
+      ? `Read this question and explain it:\n${typed}`
+      : 'Read the maths question in the attached image.',
+    'Return ONLY strict JSON with this shape, no markdown fences, no commentary:',
+    '{"question":"the question transcribed exactly","steps":[{"title":"short name of the move","detail":"what we do and why, clear for a student"}]}',
+    'Rules: 2 to 6 steps, school method, each detail explains the reason behind the move.',
+    'If the image is not a maths question, return: {"error":"I could not find a maths question in that image. Try a clearer photo."}',
+  ].join('\n\n')
+}
+
+function responseText(raw: unknown): string {
+  if (typeof raw === 'string') return raw
+  if (raw && typeof raw === 'object') {
+    const msg = (raw as { message?: { content?: unknown } }).message
+    const content = msg?.content
+    if (typeof content === 'string') return content
+    if (Array.isArray(content)) {
+      return content
+        .map((part) => (part as { text?: string }).text ?? '')
+        .join('')
+    }
+  }
+  return ''
+}
+
+function parseSolution(raw: unknown): Solution {
+  let text = responseText(raw).trim()
+  if (!text) throw new Error('The AI returned nothing — try again.')
+  text = text
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '')
+    .trim()
+  const start = text.indexOf('{')
+  const end = text.lastIndexOf('}')
+  if (start >= 0 && end > start) text = text.slice(start, end + 1)
+
+  let data: {
+    question?: unknown
+    steps?: unknown
+    error?: unknown
+  }
+  try {
+    data = JSON.parse(text) as typeof data
+  } catch {
+    const lines = text
+      .split(/\n+/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+    if (lines.length === 0) throw new Error('Could not read that question.')
+    return {
+      question: lines[0],
+      steps: lines.slice(1, 7).map((line, i) => ({
+        title: `Step ${i + 1}`,
+        detail: line.replace(/^\d+[.)]\s*/, ''),
+      })),
+    }
+  }
+  if (typeof data.error === 'string' && data.error) {
+    throw new Error(data.error)
+  }
+  const rawSteps = Array.isArray(data.steps) ? data.steps : []
+  const steps: Step[] = rawSteps.map((s) => {
+    if (typeof s === 'string') return { title: s, detail: '' }
+    const o = s as { title?: unknown; detail?: unknown; why?: unknown }
+    return {
+      title: typeof o.title === 'string' ? o.title : 'Step',
+      detail:
+        typeof o.detail === 'string'
+          ? o.detail
+          : typeof o.why === 'string'
+            ? o.why
+            : '',
+    }
+  })
+  if (steps.length === 0) throw new Error('No steps came back — try again.')
+  return {
+    question: typeof data.question === 'string' ? data.question.trim() : '',
+    steps,
+  }
 }
 
 function Stat({
@@ -72,10 +172,16 @@ export default function Dashboard() {
   const [user, setUser] = useState<User | null>(null)
   const [questions, setQuestions] = useState<StoredQuestion[]>([])
   const [notice, setNotice] = useState('')
-  const [draft, setDraft] = useState('')
-  const [asking, setAsking] = useState(false)
-  const [askError, setAskError] = useState('')
   const [streak] = useState(() => readStreak())
+
+  const [mode, setMode] = useState<'snapshot' | 'type'>('snapshot')
+  const [draft, setDraft] = useState('')
+  const [imageFile, setImageFile] = useState<File | null>(null)
+  const [preview, setPreview] = useState('')
+  const [askError, setAskError] = useState('')
+  const [asking, setAsking] = useState(false)
+  const [explaining, setExplaining] = useState(false)
+  const [solution, setSolution] = useState<Solution | null>(null)
 
   useEffect(() => {
     if (!token) return
@@ -120,17 +226,52 @@ export default function Dashboard() {
     }
   }, [token])
 
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview)
+    }
+  }, [preview])
+
   function signOut() {
     clearSession()
     navigate('/login', { replace: true })
   }
 
-  async function ask(e: FormEvent) {
-    e.preventDefault()
-    const token = getSessionToken()
+  function usedToday() {
+    return questions.filter((q) => q.created.slice(0, 10) === todayKey()).length
+  }
+
+  function pickFile(file: File | null) {
+    setAskError('')
+    if (preview) URL.revokeObjectURL(preview)
+    setImageFile(file)
+    setPreview(file ? URL.createObjectURL(file) : '')
+  }
+
+  function clearImage() {
+    pickFile(null)
+    setSolution(null)
+  }
+
+  async function saveToHistory(question: string) {
+    const tok = getSessionToken()
+    if (!tok || !question) return
+    try {
+      const item = await apiPost<StoredQuestion>(
+        '/api/questions',
+        { question },
+        tok,
+      )
+      setQuestions((prev) => [item, ...prev])
+    } catch {
+      /* history is non-critical after a successful explain */
+    }
+  }
+
+  async function saveOnly() {
     const question = draft.trim()
     setAskError('')
-    if (!token) {
+    if (!getSessionToken()) {
       navigate('/login')
       return
     }
@@ -138,16 +279,17 @@ export default function Dashboard() {
       setAskError('Write the question first.')
       return
     }
-    if (questions.length >= FREE_LIMIT) {
+    if (usedToday() >= FREE_LIMIT) {
       setAskError('Free limit reached today — upgrade to Pro for unlimited.')
       return
     }
     setAsking(true)
     try {
+      const tok = getSessionToken() as string
       const item = await apiPost<StoredQuestion>(
         '/api/questions',
         { question },
-        token,
+        tok,
       )
       setQuestions((prev) => [item, ...prev])
       setDraft('')
@@ -155,6 +297,67 @@ export default function Dashboard() {
       setAskError(err instanceof ApiError ? err.message : 'Something went wrong.')
     } finally {
       setAsking(false)
+    }
+  }
+
+  async function explain() {
+    const typed = draft.trim()
+    setAskError('')
+    if (!getSessionToken()) {
+      navigate('/login')
+      return
+    }
+    if (mode === 'snapshot' && !imageFile) {
+      setAskError('Add a photo of the question first.')
+      return
+    }
+    if (mode === 'type' && !typed) {
+      setAskError('Write the question first.')
+      return
+    }
+    if (usedToday() >= FREE_LIMIT) {
+      setAskError('Free limit reached today — upgrade to Pro for unlimited.')
+      return
+    }
+    const puterGlobal = window.puter
+    if (!puterGlobal?.ai?.chat) {
+      setAskError('Calcstep AI is still loading — refresh the page and try again.')
+      return
+    }
+
+    setExplaining(true)
+    setSolution(null)
+    try {
+      const prompt = buildPrompt(mode === 'type' ? typed : '')
+      let raw: unknown
+      try {
+        raw =
+          mode === 'snapshot' && imageFile
+            ? await puterGlobal.ai.chat(prompt, imageFile, { model: AI_MODEL })
+            : await puterGlobal.ai.chat(prompt, { model: AI_MODEL })
+      } catch {
+        raw =
+          mode === 'snapshot' && imageFile
+            ? await puterGlobal.ai.chat(prompt, imageFile, {
+                model: AI_MODEL_FALLBACK,
+              })
+            : await puterGlobal.ai.chat(prompt, { model: AI_MODEL_FALLBACK })
+      }
+      const parsed = parseSolution(raw)
+      setSolution(parsed)
+      const questionText = parsed.question || typed
+      if (questionText && usedToday() < FREE_LIMIT) {
+        await saveToHistory(questionText)
+      }
+      if (mode === 'type') setDraft('')
+    } catch (err) {
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not reach the AI — check your connection and try again.'
+      setAskError(message)
+    } finally {
+      setExplaining(false)
     }
   }
 
@@ -174,9 +377,7 @@ export default function Dashboard() {
     return <Navigate to="/login" replace />
   }
 
-  const usedToday = questions.filter(
-    (q) => q.created.slice(0, 10) === todayKey(),
-  ).length
+  const used = usedToday()
 
   return (
     <>
@@ -203,7 +404,7 @@ export default function Dashboard() {
           <div className="dash-stats">
             <Stat
               label="Questions today"
-              value={`${usedToday} / ${FREE_LIMIT}`}
+              value={`${used} / ${FREE_LIMIT}`}
               note="Free plan resets at midnight"
             />
             <Stat
@@ -221,12 +422,78 @@ export default function Dashboard() {
 
           <div className="dash-grid">
             <section className="ask-card">
-              <h2>Ask a question</h2>
+              <h2>Solve a question</h2>
               <p className="ask-sub">
-                Type the question as it appears in your book — it is saved to
-                your account so you can return to it.
+                Snap a photo of any question — Calcstep reads it and teaches
+                every step, with the reason under each.
               </p>
-              <form onSubmit={ask} noValidate>
+
+              <div className="mode-toggle" role="tablist" aria-label="Input mode">
+                <button
+                  type="button"
+                  className={`mode-btn${mode === 'snapshot' ? ' active' : ''}`}
+                  onClick={() => setMode('snapshot')}
+                  aria-pressed={mode === 'snapshot'}
+                >
+                  Snapshot
+                </button>
+                <button
+                  type="button"
+                  className={`mode-btn${mode === 'type' ? ' active' : ''}`}
+                  onClick={() => setMode('type')}
+                  aria-pressed={mode === 'type'}
+                >
+                  Type
+                </button>
+              </div>
+
+              {mode === 'snapshot' ? (
+                <div className="snap-zone">
+                  {preview ? (
+                    <>
+                      <img
+                        className="snap-preview"
+                        src={preview}
+                        alt="Your question snapshot"
+                      />
+                      <div className="snap-actions">
+                        <label className="btn btn-ghost btn-sm snap-retake">
+                          Replace photo
+                          <input
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            hidden
+                            onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={clearImage}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <label className="snap-picker">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        hidden
+                        onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
+                      />
+                      <span className="snap-title">Snapshot the question</span>
+                      <span className="snap-hint">
+                        Use your camera or upload a photo — handwriting, printed
+                        pages, screenshots
+                      </span>
+                    </label>
+                  )}
+                </div>
+              ) : (
                 <textarea
                   className="ask-input"
                   value={draft}
@@ -235,26 +502,53 @@ export default function Dashboard() {
                   rows={4}
                   maxLength={2000}
                 />
-                {askError && (
-                  <p className="auth-error" role="alert">
-                    {askError}
-                  </p>
-                )}
+              )}
+
+              {askError && (
+                <p className="auth-error" role="alert">
+                  {askError}
+                </p>
+              )}
+
+              <div className="ask-actions">
                 <button
-                  className="btn btn-primary ask-submit"
-                  type="submit"
-                  disabled={asking}
+                  className="btn btn-primary"
+                  type="button"
+                  onClick={explain}
+                  disabled={
+                    explaining ||
+                    asking ||
+                    (mode === 'snapshot' && !imageFile) ||
+                    (mode === 'type' && !draft.trim())
+                  }
                 >
-                  {asking ? 'Saving…' : 'Save question'}
+                  {explaining ? 'Reading your question…' : 'Explain step by step'}
                 </button>
-              </form>
+                {mode === 'type' && (
+                  <button
+                    className="btn btn-ghost"
+                    type="button"
+                    onClick={saveOnly}
+                    disabled={asking || explaining}
+                  >
+                    {asking ? 'Saving…' : 'Save only'}
+                  </button>
+                )}
+              </div>
+              {explaining && (
+                <p className="ask-working" role="status">
+                  {mode === 'snapshot'
+                    ? 'Reading your snapshot and building the steps…'
+                    : 'Building the steps…'}
+                </p>
+              )}
             </section>
 
             <aside className="pro-card">
               <span className="pro-badge">Beta</span>
               <h2>Everything is Pro, free until launch.</h2>
               <p>
-                Unlimited questions, advanced explanations, and saved history —
+                Unlimited snapshots, advanced explanations, and saved history —
                 £7/month when payments arrive. Nothing to do now.
               </p>
               <a className="btn btn-ghost" href="/#pricing">
@@ -262,6 +556,38 @@ export default function Dashboard() {
               </a>
             </aside>
           </div>
+
+          {solution && (
+            <section className="solution" aria-live="polite">
+              <div className="solution-head">
+                <h2>{solution.question || 'Your solution'}</h2>
+                <span className="solution-badge">Step by step</span>
+              </div>
+              <ol className="solution-steps">
+                {solution.steps.map((step, i) => (
+                  <li className="solution-step" key={`${i}-${step.title}`}>
+                    <span className="step-num">{i + 1}</span>
+                    <div className="step-body">
+                      <h3>{step.title}</h3>
+                      <p>{step.detail}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <div className="solution-foot">
+                <p className="solution-note">
+                  Saved to your history — return to it any time below.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setSolution(null)}
+                >
+                  Clear
+                </button>
+              </div>
+            </section>
+          )}
 
           <section className="recent">
             <div className="recent-head">
@@ -272,7 +598,7 @@ export default function Dashboard() {
               <div className="recent-empty">
                 <p>Nothing here yet.</p>
                 <p className="recent-empty-sub">
-                  Save your first question above and it will show up here.
+                  Snapshot your first question above and it will show up here.
                 </p>
               </div>
             ) : (
