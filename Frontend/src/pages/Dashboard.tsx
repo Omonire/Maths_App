@@ -63,15 +63,30 @@ function timeAgo(iso: string) {
 
 function buildPrompt(typed: string) {
   return [
-    'You are Calcstep, a patient maths tutor.',
+    'You are Calcstep, a maths tutor that solves questions step by step.',
     typed
-      ? `Read this question and explain it:\n${typed}`
+      ? `Question:\n${typed}`
       : 'Read the maths question in the attached image.',
+    'ONLY answer maths questions: arithmetic, algebra, geometry, trigonometry, calculus, statistics, probability, word problems, graphs, measurements.',
+    'If the content is not a maths question, return ONLY this and nothing else: {"error":"Calcstep only solves maths questions. Try a maths question instead."}',
     'Return ONLY strict JSON with this shape, no markdown fences, no commentary:',
-    '{"question":"the question transcribed exactly","steps":[{"title":"short name of the move","detail":"what we do and why, clear for a student"}]}',
+    '{"question":"the question transcribed exactly","steps":[{"title":"short name of the move","detail":"plain-text explanation of what we do and why, clear for a student"}]}',
     'Rules: 2 to 6 steps, school method, each detail explains the reason behind the move.',
-    'If the image is not a maths question, return: {"error":"I could not find a maths question in that image. Try a clearer photo."}',
+    'Formatting rules: plain text only — no markdown, no # symbols, no * symbols, no bullet characters, no headings, no code blocks. Just normal sentences.',
   ].join('\n\n')
+}
+
+function cleanText(s: string): string {
+  return s
+    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/\*(?!\s)(.+?)(?<!\s)\*/g, '$1')
+    .replace(/`(.+?)`/g, '$1')
+    .replace(/^\s*[-*+]\s+/gm, '• ')
+    .replace(/^\s*\d+\.\s+/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
 }
 
 function responseText(raw: unknown): string {
@@ -110,14 +125,14 @@ function parseSolution(raw: unknown): Solution {
   } catch {
     const lines = text
       .split(/\n+/)
-      .map((line) => line.trim())
+      .map((line) => cleanText(line))
       .filter(Boolean)
     if (lines.length === 0) throw new Error('Could not read that question.')
     return {
       question: lines[0],
       steps: lines.slice(1, 7).map((line, i) => ({
         title: `Step ${i + 1}`,
-        detail: line.replace(/^\d+[.)]\s*/, ''),
+        detail: line,
       })),
     }
   }
@@ -126,21 +141,24 @@ function parseSolution(raw: unknown): Solution {
   }
   const rawSteps = Array.isArray(data.steps) ? data.steps : []
   const steps: Step[] = rawSteps.map((s) => {
-    if (typeof s === 'string') return { title: s, detail: '' }
+    if (typeof s === 'string')
+      return { title: cleanText(s), detail: '' }
     const o = s as { title?: unknown; detail?: unknown; why?: unknown }
     return {
-      title: typeof o.title === 'string' ? o.title : 'Step',
-      detail:
+      title: cleanText(typeof o.title === 'string' ? o.title : 'Step'),
+      detail: cleanText(
         typeof o.detail === 'string'
           ? o.detail
           : typeof o.why === 'string'
             ? o.why
             : '',
+      ),
     }
   })
   if (steps.length === 0) throw new Error('No steps came back — try again.')
   return {
-    question: typeof data.question === 'string' ? data.question.trim() : '',
+    question:
+      typeof data.question === 'string' ? cleanText(data.question) : '',
     steps,
   }
 }

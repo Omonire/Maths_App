@@ -1209,6 +1209,7 @@ a {
   font-size: 0.95rem;
   color: var(--ink-soft);
   line-height: 1.55;
+  white-space: pre-line;
 }
 
 .solution-foot {
