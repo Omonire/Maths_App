@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 const STEPS = [
   {
     title: 'Subtract 5 from both sides',
@@ -232,12 +234,49 @@ function DemoCard() {
 }
 
 export function Nav() {
+  const [menuOpen, setMenuOpen] = useState(false)
   const authed = Boolean(
     typeof localStorage !== 'undefined' && localStorage.getItem('calcstep.token'),
   )
   const admin =
     typeof localStorage !== 'undefined' &&
     localStorage.getItem('calcstep.admin') === '1'
+  const mobileLinks = (
+    <>
+      <a href="/#how" onClick={() => setMenuOpen(false)}>
+        How it works
+      </a>
+      <a href="/#features" onClick={() => setMenuOpen(false)}>
+        Features
+      </a>
+      <a href="/#pricing" onClick={() => setMenuOpen(false)}>
+        Pricing
+      </a>
+      <a href="/#faq" onClick={() => setMenuOpen(false)}>
+        FAQ
+      </a>
+      {authed ? (
+        <a href="/dashboard" onClick={() => setMenuOpen(false)}>
+          Dashboard
+        </a>
+      ) : (
+        <a href="/login" onClick={() => setMenuOpen(false)}>
+          Log in
+        </a>
+      )}
+      {admin && (
+        <a href="/admin" onClick={() => setMenuOpen(false)}>
+          Admin
+        </a>
+      )}
+      <a href="/terms" onClick={() => setMenuOpen(false)}>
+        Terms
+      </a>
+      <a href="/privacy" onClick={() => setMenuOpen(false)}>
+        Privacy
+      </a>
+    </>
+  )
   return (
     <header className="nav">
       <div className="container nav-inner">
@@ -260,7 +299,37 @@ export function Nav() {
             Try it free
           </a>
         </nav>
+        <button
+          type="button"
+          className="menu-btn"
+          aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((v) => !v)}
+        >
+          <svg width="20" height="14" viewBox="0 0 20 14" aria-hidden="true">
+            {menuOpen ? (
+              <path
+                d="M3 3l14 8M17 3L3 11"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            ) : (
+              <path
+                d="M1 1h18M1 7h18M1 13h18"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            )}
+          </svg>
+        </button>
       </div>
+      {menuOpen && (
+        <div className="container nav-mobile" onClick={() => setMenuOpen(false)}>
+          {mobileLinks}
+        </div>
+      )}
     </header>
   )
 }
