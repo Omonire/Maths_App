@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
+import katex from 'katex'
+import 'katex/dist/katex.min.css'
 import { Nav, Footer } from '../App'
 import {
   ApiError,
@@ -73,7 +75,59 @@ function buildPrompt(typed: string) {
     '{"question":"the question transcribed exactly","steps":[{"title":"short name of the move","detail":"plain-text explanation of what we do and why, clear for a student"}]}',
     'Rules: 2 to 6 steps, school method, each detail explains the reason behind the move.',
     'Formatting rules: plain text only — no markdown, no # symbols, no * symbols, no bullet characters, no headings, no code blocks. Just normal sentences.',
+    'Write every maths expression in LaTeX wrapped in single $ signs, e.g. $10^x$, $x^2 + 1$, $\\frac{a}{b}$, $\\sqrt{x}$, $2x + 5 = 17$.',
   ].join('\n\n')
+}
+
+function MathExpr({
+  expr,
+  display = false,
+}: {
+  expr: string
+  display?: boolean
+}) {
+  let html: string | null = null
+  try {
+    html = katex.renderToString(expr, {
+      throwOnError: false,
+      displayMode: display,
+    })
+  } catch {
+    html = null
+  }
+  if (html === null) return <span>{expr}</span>
+  return <span dangerouslySetInnerHTML={{ __html: html }} />
+}
+
+function RichText({ text }: { text: string }): ReactNode {
+  const out: ReactNode[] = []
+  const parts = text.split(/(\$\$[\s\S]+?\$\$|\$[^$]+?\$)/g)
+  parts.forEach((part, i) => {
+    if (!part) return
+    if (part.startsWith('$$') && part.endsWith('$$') && part.length > 4) {
+      out.push(<MathExpr key={i} expr={part.slice(2, -2)} display />)
+      return
+    }
+    if (part.startsWith('$') && part.endsWith('$') && part.length > 2) {
+      out.push(<MathExpr key={i} expr={part.slice(1, -1)} />)
+      return
+    }
+    // auto-wrap bare caret math like 10^x or x^{n} outside $...$
+    const wrapped = part.replace(
+      /(^|[^$\\])(\d+|[a-zA-Z])\^(\{[^{}]+\}|[a-zA-Z0-9]+)/g,
+      (_m, pre: string, base: string, exp: string) =>
+        `${pre}$${base}^${exp}$`,
+    )
+    wrapped.split(/(\$[^$]+\$)/g).forEach((seg, j) => {
+      if (!seg) return
+      if (seg.startsWith('$') && seg.endsWith('$') && seg.length > 2) {
+        out.push(<MathExpr key={`${i}-${j}`} expr={seg.slice(1, -1)} />)
+      } else {
+        out.push(<span key={`${i}-${j}`}>{seg}</span>)
+      }
+    })
+  })
+  return <>{out}</>
 }
 
 function cleanText(s: string): string {
@@ -578,7 +632,9 @@ export default function Dashboard() {
           {solution && (
             <section className="solution" aria-live="polite">
               <div className="solution-head">
-                <h2>{solution.question || 'Your solution'}</h2>
+                <h2>
+                  <RichText text={solution.question || 'Your solution'} />
+                </h2>
                 <span className="solution-badge">Step by step</span>
               </div>
               <ol className="solution-steps">
@@ -586,8 +642,12 @@ export default function Dashboard() {
                   <li className="solution-step" key={`${i}-${step.title}`}>
                     <span className="step-num">{i + 1}</span>
                     <div className="step-body">
-                      <h3>{step.title}</h3>
-                      <p>{step.detail}</p>
+                      <h3>
+                        <RichText text={step.title} />
+                      </h3>
+                      <p>
+                        <RichText text={step.detail} />
+                      </p>
                     </div>
                   </li>
                 ))}
