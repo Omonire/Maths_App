@@ -1,17 +1,25 @@
 from datetime import datetime, timezone
+import hashlib
+import os
 import re
+import secrets
+import time
 from flask import Blueprint, jsonify, request, current_app
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from uuid import uuid4
 
 api_bp = Blueprint("api", __name__)
 
-# Demo-only in-memory store. Serverless instances reset on cold start —
-# replace with a real database before launch. Passwords must be hashed then.
+# In-memory stores. Serverless instances reset on cold start — swap for a
+# managed Postgres (Neon/Supabase) before heavy production traffic.
 _USERS: dict[str, dict] = {}
 _QUESTIONS: dict[str, list[dict]] = {}
 
 TOKEN_MAX_AGE_SECONDS = 60 * 60 * 24 * 7  # 7 days
+PBKDF2_ITERATIONS = 260_000
+_RATE_WINDOW_SECONDS = 60
+_RATE_MAX_REQUESTS = 20  # per token per minute on write endpoints
+_RATE_HITS: dict[str, list[float]] = {}
 
 
 def _serializer() -> URLSafeTimedSerializer:
@@ -30,6 +38,33 @@ def _read_token(token: str) -> dict | None:
         return None
 
 
+def _hash_password(password: str) -> str:
+    salt = secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac(
+        "sha256", password.encode(), bytes.fromhex(salt), PBKDF2_ITERATIONS
+    )
+    return f"pbkdf2${PBKDF2_ITERATIONS}${salt}${digest.hex()}"
+
+
+def _verify_password(password: str, stored: str) -> bool:
+    if stored.startswith("pbkdf2$"):
+        try:
+            _, iterations, salt, expected = stored.split("$", 3)
+            digest = hashlib.pbkdf2_hmac(
+                "sha256", password.encode(), bytes.fromhex(salt), int(iterations)
+            )
+            return secrets.compare_digest(digest.hex(), expected)
+        except (ValueError, TypeError):
+            return False
+    # Legacy plaintext rows (pre-production data, wiped on cold start anyway)
+    return secrets.compare_digest(stored, password)
+
+
+def _is_admin(email: str) -> bool:
+    admin_email = os.environ.get("ADMIN_EMAIL", "").strip().lower()
+    return bool(admin_email) and email == admin_email
+
+
 def _current_user() -> dict | None:
     header = request.headers.get("Authorization", "")
     if not header.startswith("Bearer "):
@@ -41,7 +76,34 @@ def _current_user() -> dict | None:
     user = _USERS.get(email)
     if not user:
         return None
-    return {"email": email, "name": user["name"]}
+    return {
+        "email": email,
+        "name": user["name"],
+        "is_admin": bool(user.get("is_admin")) or _is_admin(email),
+    }
+
+
+def _require_admin() -> dict | None:
+    user = _current_user()
+    if not user or not user.get("is_admin"):
+        return None
+    return user
+
+
+def _rate_limit(scope: str) -> str | None:
+    """Sliding-window limiter keyed by auth token. Returns error or None."""
+    header = request.headers.get("Authorization", "")
+    key = f"{scope}:{header[-24:] or request.remote_addr or 'anon'}"
+    now = time.monotonic()
+    hits = [t for t in _RATE_HITS.get(key, []) if now - t < _RATE_WINDOW_SECONDS]
+    if len(hits) >= _RATE_MAX_REQUESTS:
+        _RATE_HITS[key] = hits
+        return "Slow down — try again in a minute."
+    hits.append(now)
+    _RATE_HITS[key] = hits
+    if len(_RATE_HITS) > 5000:  # bound memory on long-lived instances
+        _RATE_HITS.clear()
+    return None
 
 
 def _validate(name: str | None, email: str, password: str) -> str | None:
@@ -56,12 +118,11 @@ def _validate(name: str | None, email: str, password: str) -> str | None:
 
 @api_bp.get("/health")
 def health():
-    return jsonify({"status": "ok"})
+    return jsonify({"status": "ok", "time": datetime.now(timezone.utc).isoformat()})
 
 
 @api_bp.post("/echo")
 def echo():
-    """Placeholder endpoint to verify frontend -> backend wiring."""
     data = request.get_json(silent=True) or {}
     return jsonify({"received": data})
 
@@ -77,45 +138,71 @@ def register():
     if problem:
         return jsonify({"error": problem}), 400
     if email in _USERS:
-        # Beta demo: never block — just sign the existing account in.
+        token = _issue_token(email)
         return (
             jsonify(
                 {
-                    "token": _issue_token(email),
+                    "token": token,
                     "name": _USERS[email]["name"],
                     "email": email,
+                    "is_admin": bool(_USERS[email].get("is_admin")),
                 }
             ),
             200,
         )
 
-    _USERS[email] = {"name": name, "password": password}
+    first_user = not _USERS
+    _USERS[email] = {
+        "name": name,
+        "password": _hash_password(password),
+        "is_admin": first_user or _is_admin(email),
+        "created": datetime.now(timezone.utc).isoformat(),
+    }
     return (
-        jsonify({"token": _issue_token(email), "name": name, "email": email}),
+        jsonify(
+            {
+                "token": _issue_token(email),
+                "name": name,
+                "email": email,
+                "is_admin": _USERS[email]["is_admin"],
+            }
+        ),
         201,
     )
 
 
 @api_bp.post("/auth/login")
 def login():
-    """Open login for the beta: any email/password is accepted.
-
-    Unknown accounts are created on the fly so nothing ever blocks a user.
-    """
+    """Login: existing accounts must match their password; unknown emails are
+    auto-provisioned (open beta onboarding)."""
     data = request.get_json(silent=True) or {}
     raw_email = (data.get("email") or "").strip().lower()
     email = raw_email or "guest@calcstep.app"
     password = data.get("password") or ""
 
     user = _USERS.get(email)
-    if not user:
+    if user:
+        stored = user.get("password", "")
+        if stored and not _verify_password(password, stored):
+            return jsonify({"error": "Email or password is incorrect."}), 401
+    else:
         given_name = (data.get("name") or "").strip()
         fallback = re.sub(r"[._\-]+", " ", email.split("@")[0]).title()
-        user = {"name": given_name or fallback, "password": password}
+        user = {
+            "name": given_name or fallback,
+            "password": _hash_password(password) if password else "",
+            "is_admin": not _USERS or _is_admin(email),
+            "created": datetime.now(timezone.utc).isoformat(),
+        }
         _USERS[email] = user
 
     return jsonify(
-        {"token": _issue_token(email), "name": user["name"], "email": email}
+        {
+            "token": _issue_token(email),
+            "name": user["name"],
+            "email": email,
+            "is_admin": bool(user.get("is_admin")) or _is_admin(email),
+        }
     )
 
 
@@ -132,6 +219,9 @@ def add_question():
     user = _current_user()
     if not user:
         return jsonify({"error": "Unauthorized"}), 401
+    limited = _rate_limit("questions")
+    if limited:
+        return jsonify({"error": limited}), 429
 
     data = request.get_json(silent=True) or {}
     question = (data.get("question") or "").strip()
@@ -157,3 +247,41 @@ def list_questions():
     if not user:
         return jsonify({"error": "Unauthorized"}), 401
     return jsonify({"questions": _QUESTIONS.get(user["email"], [])})
+
+
+@api_bp.get("/admin/stats")
+def admin_stats():
+    if not _require_admin():
+        return jsonify({"error": "Forbidden"}), 403
+    today = datetime.now(timezone.utc).date().isoformat()
+    all_questions = [q for qs in _QUESTIONS.values() for q in qs]
+    return jsonify(
+        {
+            "users": len(_USERS),
+            "admins": sum(1 for u in _USERS.values() if u.get("is_admin")),
+            "questions_total": len(all_questions),
+            "questions_today": sum(
+                1 for q in all_questions if q["created"][:10] == today
+            ),
+            "active_users": len(_QUESTIONS),
+        }
+    )
+
+
+@api_bp.get("/admin/users")
+def admin_users():
+    if not _require_admin():
+        return jsonify({"error": "Forbidden"}), 403
+    rows = [
+        {
+            "email": email,
+            "name": user.get("name", ""),
+            "is_admin": bool(user.get("is_admin")) or _is_admin(email),
+            "created": user.get("created", ""),
+            "questions": len(_QUESTIONS.get(email, [])),
+        }
+        for email, user in sorted(
+            _USERS.items(), key=lambda kv: kv[1].get("created", ""), reverse=True
+        )
+    ]
+    return jsonify({"users": rows})

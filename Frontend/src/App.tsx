@@ -235,6 +235,9 @@ export function Nav() {
   const authed = Boolean(
     typeof localStorage !== 'undefined' && localStorage.getItem('calcstep.token'),
   )
+  const admin =
+    typeof localStorage !== 'undefined' &&
+    localStorage.getItem('calcstep.admin') === '1'
   return (
     <header className="nav">
       <div className="container nav-inner">
@@ -252,6 +255,7 @@ export function Nav() {
           ) : (
             <a href="/login">Log in</a>
           )}
+          {admin && <a href="/admin">Admin</a>}
           <a className="btn btn-primary btn-sm" href="/signup">
             Try it free
           </a>
@@ -562,6 +566,8 @@ export function Footer() {
           <a href="/#faq">FAQ</a>
           <a href="/login">Log in</a>
           <a href="/signup">Sign up</a>
+          <a href="/terms">Terms</a>
+          <a href="/privacy">Privacy</a>
           <a href="https://github.com/Omonire/Maths_App">GitHub</a>
         </nav>
         <p className="footer-copy">© 2026 Calcstep · Learn the steps</p>

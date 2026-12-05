@@ -114,7 +114,7 @@ export function Login() {
     setError('')
     setBusy(true)
     try {
-      const data = await apiPost<{ token: string; name: string; email: string }>(
+      const data = await apiPost<{ token: string; name: string; email: string; is_admin?: boolean }>(
         '/api/auth/login',
         { email, password },
       )
@@ -208,7 +208,7 @@ export function Signup() {
     }
     setBusy(true)
     try {
-      const data = await apiPost<{ token: string; name: string; email: string }>(
+      const data = await apiPost<{ token: string; name: string; email: string; is_admin?: boolean }>(
         '/api/auth/register',
         { name: name.trim(), email, password },
       )

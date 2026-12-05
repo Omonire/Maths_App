@@ -37,20 +37,34 @@ export function apiPost<T>(path: string, body: unknown, token?: string): Promise
   return request<T>(path, { method: 'POST', body, token })
 }
 
-type Session = { token: string; name: string; email: string }
+type Session = {
+  token: string
+  name: string
+  email: string
+  is_admin?: boolean
+}
 
 export function saveSession(session: Session) {
   localStorage.setItem('calcstep.token', session.token)
   localStorage.setItem('calcstep.name', session.name)
   localStorage.setItem('calcstep.email', session.email)
+  localStorage.setItem('calcstep.admin', session.is_admin ? '1' : '0')
 }
 
 export function clearSession() {
   localStorage.removeItem('calcstep.token')
   localStorage.removeItem('calcstep.name')
   localStorage.removeItem('calcstep.email')
+  localStorage.removeItem('calcstep.admin')
 }
 
 export function getSessionToken(): string | null {
   return localStorage.getItem('calcstep.token')
+}
+
+export function isAdminSession(): boolean {
+  return (
+    typeof localStorage !== 'undefined' &&
+    localStorage.getItem('calcstep.admin') === '1'
+  )
 }

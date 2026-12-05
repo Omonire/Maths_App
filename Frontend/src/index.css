@@ -1228,6 +1228,104 @@ a {
   margin: 0;
 }
 
+/* ---------- legal pages ---------- */
+
+.legal {
+  padding: clamp(2.2rem, 5vw, 3.5rem) 0 clamp(3rem, 6vw, 4.5rem);
+}
+
+.legal-inner {
+  max-width: 760px;
+}
+
+.legal h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.7rem, 3.6vw, 2.3rem);
+  letter-spacing: -0.015em;
+  margin: 0 0 0.3rem;
+}
+
+.legal-updated {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  margin: 0 0 1.8rem;
+}
+
+.legal-body h2 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.15rem;
+  margin: 1.6rem 0 0.5rem;
+}
+
+.legal-body p,
+.legal-body li {
+  font-size: 0.97rem;
+  line-height: 1.65;
+  color: var(--ink-soft);
+}
+
+.legal-body ul {
+  padding-left: 1.2rem;
+}
+
+.legal-body li {
+  margin-bottom: 0.4rem;
+}
+
+/* ---------- admin ---------- */
+
+.admin-table-wrap {
+  overflow-x: auto;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.admin-table th {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+  text-align: left;
+  padding: 0.5rem 0.8rem;
+  border-bottom: 1.5px solid var(--line);
+}
+
+.admin-table td {
+  padding: 0.7rem 0.8rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.admin-email,
+.admin-date {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.admin-role {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: 5px;
+  background: var(--line);
+  color: var(--ink-soft);
+}
+
+.admin-role.admin {
+  background: var(--highlight);
+  color: var(--ink);
+}
+
 .pro-card {
   background: var(--blue-tint);
   border: 1.5px solid var(--blue);
