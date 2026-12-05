@@ -1,8 +1,10 @@
 from datetime import datetime, timezone
 import hashlib
+import json
 import os
 import re
 import secrets
+import sys
 import time
 from flask import Blueprint, jsonify, request, current_app
 from itsdangerous import BadSignature, URLSafeTimedSerializer
@@ -20,6 +22,25 @@ PBKDF2_ITERATIONS = 260_000
 _RATE_WINDOW_SECONDS = 60
 _RATE_MAX_REQUESTS = 20  # per token per minute on write endpoints
 _RATE_HITS: dict[str, list[float]] = {}
+FREE_DAILY_LIMIT = 5
+
+
+def _client_ip() -> str:
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.remote_addr or "unknown"
+
+
+def _audit(event: str, **fields) -> None:
+    """Structured security log to stdout — captured by Vercel logs."""
+    record = {
+        "event": event,
+        "ts": datetime.now(timezone.utc).isoformat(),
+        "ip": _client_ip(),
+        **fields,
+    }
+    print(json.dumps(record), file=sys.stdout, flush=True)
 
 
 def _serializer() -> URLSafeTimedSerializer:
@@ -139,6 +160,7 @@ def register():
         return jsonify({"error": problem}), 400
     if email in _USERS:
         token = _issue_token(email)
+        _audit("register_existing_login", user=email)
         return (
             jsonify(
                 {
@@ -158,6 +180,7 @@ def register():
         "is_admin": first_user or _is_admin(email),
         "created": datetime.now(timezone.utc).isoformat(),
     }
+    _audit("register", user=email, admin=_USERS[email]["is_admin"])
     return (
         jsonify(
             {
@@ -184,6 +207,7 @@ def login():
     if user:
         stored = user.get("password", "")
         if stored and not _verify_password(password, stored):
+            _audit("login_failed", user=email)
             return jsonify({"error": "Email or password is incorrect."}), 401
     else:
         given_name = (data.get("name") or "").strip()
@@ -195,7 +219,9 @@ def login():
             "created": datetime.now(timezone.utc).isoformat(),
         }
         _USERS[email] = user
+        _audit("login_auto_provision", user=email, admin=user["is_admin"])
 
+    _audit("login", user=email)
     return jsonify(
         {
             "token": _issue_token(email),
@@ -221,6 +247,7 @@ def add_question():
         return jsonify({"error": "Unauthorized"}), 401
     limited = _rate_limit("questions")
     if limited:
+        _audit("rate_limited", scope="questions", user=user["email"])
         return jsonify({"error": limited}), 429
 
     data = request.get_json(silent=True) or {}
@@ -229,6 +256,24 @@ def add_question():
         return jsonify({"error": "Write the question first."}), 400
     if len(question) > 2000:
         return jsonify({"error": "Question is too long (2000 characters max)."}), 400
+
+    if not user.get("is_admin"):
+        today = datetime.now(timezone.utc).date().isoformat()
+        used = sum(
+            1
+            for q in _QUESTIONS.get(user["email"], [])
+            if q["created"][:10] == today
+        )
+        if used >= FREE_DAILY_LIMIT:
+            _audit("daily_limit_hit", user=user["email"], used=used)
+            return (
+                jsonify(
+                    {
+                        "error": f"Daily limit of {FREE_DAILY_LIMIT} reached. Upgrade to Pro for unlimited."
+                    }
+                ),
+                403,
+            )
 
     item = {
         "id": uuid4().hex[:12],
@@ -251,8 +296,11 @@ def list_questions():
 
 @api_bp.get("/admin/stats")
 def admin_stats():
-    if not _require_admin():
+    user = _require_admin()
+    if not user:
+        _audit("admin_denied", path=request.path)
         return jsonify({"error": "Forbidden"}), 403
+    _audit("admin_access", user=user["email"], path=request.path)
     today = datetime.now(timezone.utc).date().isoformat()
     all_questions = [q for qs in _QUESTIONS.values() for q in qs]
     return jsonify(

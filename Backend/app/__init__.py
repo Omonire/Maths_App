@@ -13,7 +13,13 @@ def create_app() -> Flask:
     app = Flask(__name__)
     app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret")
 
-    CORS(app, resources={r"/api/*": {"origins": app.config.get("CORS_ORIGINS", "*")}})
+    default_origins = "https://calcstep.vercel.app,http://localhost:5173,http://127.0.0.1:5173"
+    origins = [
+        o.strip()
+        for o in os.environ.get("CORS_ORIGINS", default_origins).split(",")
+        if o.strip()
+    ]
+    CORS(app, resources={r"/api/*": {"origins": origins}})
 
     app.register_blueprint(api_bp, url_prefix="/api")
 
